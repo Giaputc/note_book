@@ -1,0 +1,177 @@
+{
+  "info": {
+    "name": "Auth Shop - Shop API",
+    "description": "Nghiệp vụ: Auth Shop (signup/login/logout/refresh token). Dùng biến collection {{base_url}}, {{client_id}}, {{access_token}}, {{refresh_token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000" },
+    { "key": "client_id", "value": "" },
+    { "key": "access_token", "value": "" },
+    { "key": "refresh_token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Welcome (health check)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/", "host": ["{{base_url}}"], "path": [""] },
+        "description": "Nghiệp vụ: Auth Shop - kiểm tra server chạy.\nInput: không có.\nOutput: 200 {\"message\":\"Shop API is running\"}"
+      }
+    },
+    {
+      "name": "2. Signup",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "const m = json.metadata || {};",
+              "if (m.shop && m.shop._id) pm.collectionVariables.set('client_id', m.shop._id);",
+              "if (m.tokens) {",
+              "  if (m.tokens.accessToken) pm.collectionVariables.set('access_token', m.tokens.accessToken);",
+              "  if (m.tokens.refreshToken) pm.collectionVariables.set('refresh_token', m.tokens.refreshToken);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Shop Demo\",\n  \"email\": \"shop.demo@example.com\",\n  \"password\": \"Password123\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/v1/api/shop/signup", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "signup"] },
+        "description": "Nghiệp vụ: Auth Shop - đăng ký shop.\nInput body: name(string, optional, 2-150), email(string, required, email hợp lệ), password(string, required, min 8 có chữ và số).\nOutput 201: {message,status,metadata:{shop:{_id,name,email},tokens:{accessToken,refreshToken}}}.\nLỗi: 400 input không hợp lệ, 409 email đã tồn tại."
+      }
+    },
+    {
+      "name": "2b. Signup - lỗi validation",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"A\",\n  \"email\": \"bad-email\",\n  \"password\": \"123\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/v1/api/shop/signup", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "signup"] },
+        "description": "Nghiệp vụ: Auth Shop - case lỗi validation.\nOutput: 400 Bad Request."
+      }
+    },
+    {
+      "name": "3. Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "const m = json.metadata || {};",
+              "if (m.shop && m.shop._id) pm.collectionVariables.set('client_id', m.shop._id);",
+              "if (m.tokens) {",
+              "  if (m.tokens.accessToken) pm.collectionVariables.set('access_token', m.tokens.accessToken);",
+              "  if (m.tokens.refreshToken) pm.collectionVariables.set('refresh_token', m.tokens.refreshToken);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"shop.demo@example.com\",\n  \"password\": \"Password123\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/v1/api/shop/login", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "login"] },
+        "description": "Nghiệp vụ: Auth Shop - đăng nhập.\nInput body: email(string, required), password(string, required).\nOutput 200: {message,status,metadata:{shop,tokens:{accessToken,refreshToken}}}.\nLỗi: 400 input/không tồn tại, 401 sai password."
+      }
+    },
+    {
+      "name": "3b. Login - lỗi sai password",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"shop.demo@example.com\",\n  \"password\": \"WrongPassword123\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/v1/api/shop/login", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "login"] },
+        "description": "Nghiệp vụ: Auth Shop - case lỗi sai password.\nOutput: 401 Authentication error."
+      }
+    },
+    {
+      "name": "4. Refresh Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "const m = json.metadata || {};",
+              "if (m.tokens) {",
+              "  if (m.tokens.accessToken) pm.collectionVariables.set('access_token', m.tokens.accessToken);",
+              "  if (m.tokens.refreshToken) pm.collectionVariables.set('refresh_token', m.tokens.refreshToken);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-client-id", "value": "{{client_id}}" },
+          { "key": "x-rtoken-id", "value": "{{refresh_token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": { "raw": "{{base_url}}/v1/api/shop/handlerRefreshToken", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "handlerRefreshToken"] },
+        "description": "Nghiệp vụ: Auth Shop - cấp lại token pair.\nInput headers: x-client-id(required, shop id), x-rtoken-id(required, refresh token hiện tại).\nOutput 200: {message,status,metadata:{user:{userId,email},tokens:{accessToken,refreshToken}}}.\nLỗi: 401/403 khi token sai/hết hạn/reuse."
+      }
+    },
+    {
+      "name": "5. Refresh Token - lỗi reuse (dùng token cũ)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-client-id", "value": "{{client_id}}" },
+          { "key": "x-rtoken-id", "value": "<paste-old-refresh-token>" }
+        ],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": { "raw": "{{base_url}}/v1/api/shop/handlerRefreshToken", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "handlerRefreshToken"] },
+        "description": "Nghiệp vụ: Auth Shop - case lỗi reuse refresh token cũ.\nThay <paste-old-refresh-token> bằng token đã dùng ở request 4.\nOutput: 403 {status:'error',code:403,message:'Something wrong happened! Please relogin'}."
+      }
+    },
+    {
+      "name": "6. Logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-client-id", "value": "{{client_id}}" },
+          { "key": "authorization", "value": "{{access_token}}" }
+        ],
+        "url": { "raw": "{{base_url}}/v1/api/shop/logout", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "logout"] },
+        "description": "Nghiệp vụ: Auth Shop - đăng xuất.\nInput headers: x-client-id(required), authorization(required, access token).\nOutput 200: {message:'Logout success!',metadata:{acknowledged:true,deletedCount:1}}.\nLỗi: 401/404 khi thiếu/sai token hoặc không có session."
+      }
+    },
+    {
+      "name": "6b. Logout - lỗi thiếu authorization",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-client-id", "value": "{{client_id}}" }
+        ],
+        "url": { "raw": "{{base_url}}/v1/api/shop/logout", "host": ["{{base_url}}"], "path": ["v1", "api", "shop", "logout"] },
+        "description": "Nghiệp vụ: Auth Shop - case lỗi thiếu authorization header.\nOutput: 401/403 (AuthFailureError)."
+      }
+    }
+  ]
+}
