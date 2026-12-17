@@ -2,6 +2,8 @@
 
 const { CREATED, OK, SuccessResponse } = require('../core');
 const { AccessService } = require('../services');
+const { NoteController } = require('./note.controller');
+const { WorkspaceController, NotebookController } = require('./workspace.controller');
 
 class AccessController {
   // Step 11
@@ -46,4 +48,7 @@ class AccessController {
 
 module.exports = {
   AccessController: new AccessController(),
+  NoteController,
+  WorkspaceController,
+  NotebookController,
 };

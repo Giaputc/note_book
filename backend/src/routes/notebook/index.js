@@ -1,0 +1,13 @@
+'use strict';
+const express = require('express');
+const { NotebookController } = require('../../controllers');
+const { asyncHandler } = require('../../utils');
+const { authentication } = require('../../auth');
+const router = express.Router();
+router.use(authentication);
+router.post('/', asyncHandler(NotebookController.create));
+router.get('/', asyncHandler(NotebookController.list));
+router.get('/:id', asyncHandler(NotebookController.get));
+router.patch('/:id', asyncHandler(NotebookController.update));
+router.delete('/:id', asyncHandler(NotebookController.remove));
+module.exports = router;

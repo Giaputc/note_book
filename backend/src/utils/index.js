@@ -44,6 +44,8 @@ const validateSignup = (req, res, next) => {
     errors.push('password là bắt buộc');
   } else if (password.length < 8) {
     errors.push('password phải có ít nhất 8 ký tự');
+  } else if (password.length > 72) {
+    errors.push('password không được vượt quá 72 ký tự');
   } else if (!isStrongPassword(password)) {
     errors.push('password phải chứa ít nhất 1 chữ cái và 1 số');
   }
@@ -70,6 +72,8 @@ const validateLogin = (req, res, next) => {
 
   if (typeof password !== 'string' || !password) {
     errors.push('password là bắt buộc');
+  } else if (password.length > 72) {
+    errors.push('password không hợp lệ');
   }
 
   if (errors.length > 0) {

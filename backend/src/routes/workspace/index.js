@@ -1,0 +1,11 @@
+'use strict';
+const express = require('express');
+const { WorkspaceController } = require('../../controllers');
+const { asyncHandler } = require('../../utils');
+const { authentication } = require('../../auth');
+const router = express.Router();
+router.use(authentication);
+router.post('/', asyncHandler(WorkspaceController.create));
+router.get('/', asyncHandler(WorkspaceController.list));
+router.patch('/:id', asyncHandler(WorkspaceController.update));
+module.exports = router;

@@ -11,6 +11,8 @@ const {
   ConflictRequestError,
   ForbiddenError,
 } = require('../core');
+const { NoteService } = require('./note.service');
+const { WorkspaceService, NotebookService } = require('./workspace.service');
 
 const RoleShop = {
   SHOP: 'SHOP',
@@ -194,4 +196,7 @@ module.exports = {
   AccessService,
   KeyTokenService,
   ShopService,
+  NoteService,
+  WorkspaceService,
+  NotebookService,
 };

@@ -5,10 +5,20 @@
 ### Yêu cầu môi trường
 - Node.js >= 18 (đã test với Node.js 22)
 - npm >= 9
-- Docker + Docker Compose (để chạy MongoDB)
+- Docker + Docker Compose (để chạy MongoDB/PostgreSQL)
 - MongoDB 7 (chạy qua `database/docker-compose.yml`)
 
-### Cài đặt & chạy
+### Cách chạy nhanh (Makefile)
+```bash
+make help
+make setup
+make db-up
+make install
+make backend-dev    # terminal 1 (http://localhost:3000)
+make frontend-dev   # terminal 2 (http://localhost:3001)
+```
+
+### Cài đặt & chạy (thủ công)
 1. Chạy MongoDB:
    ```bash
    cd database
@@ -22,10 +32,17 @@
    # chỉnh MONGO_URI / JWT_ACCESS_SECRET nếu cần
    npm install
    ```
-3. Chạy server (dev):
+3. Chạy backend (dev):
    ```bash
    cd backend
    npm run start:dev
+   ```
+4. Chạy frontend Next.js (dev):
+   ```bash
+   cd frontend
+   cp .env.example .env.local   # nếu chưa có
+   npm install
+   npm run dev
    ```
 
 ### Kiểm tra đã chạy thành công
@@ -105,5 +122,117 @@
      docker exec notes_mongodb mongosh -u notes -p notes_password --authenticationDatabase admin --quiet --eval "const d=db.getSiblingDB('shopDEV'); printjson(d.getCollection('Keys').find().toArray())"
      ```
      Kỳ vọng: có `refreshTokenHash`, `refreshTokensUsed`, `expiresAt`; **không có** `privateKey/publicKey`/refresh token plaintext.
+
+- **Trạng thái:** [ ] Chờ user check
+
+---
+
+## Bước 2: Notes/Pages cốt lõi (CRUD, autosave, ghim, tìm kiếm, thùng rác, phân trang)
+
+- **Mục tiêu:** Xây dựng tính năng ghi chú cốt lõi cho user đã đăng nhập: tạo/sửa/xóa ghi chú, tự động lưu, ghim, tìm kiếm, thùng rác khôi phục, phân trang.
+
+- **Các bước làm:**
+  1. Tạo model `Note/Page` (Mongo) với các field: `owner`, `title`, `content`, `contentFormat`, `isPinned`, `deletedAt`, `tags`, `folder`, timestamps.
+  2. Tạo `NoteService` cho CRUD + soft delete + restore + permanent delete + list/search/pagination.
+  3. Tạo `NoteController` và routes `/v1/api/notes` (alias `/v1/api/pages`), bảo vệ bằng middleware `authentication`.
+  4. Thêm phân trang (`page`, `limit`, trả `total`, `totalPages`, `skip`) cho list notes và trash.
+  5. Thêm frontend (ban đầu bản tĩnh) để thao tác đầy đủ các tính năng.
+  6. Chuyển frontend sang Next.js (App Router).
+
+- **Đã làm được:**
+  - API (cần `x-client-id` + `authorization`):
+    - `POST /v1/api/notes` — tạo page/ghi chú
+    - `GET /v1/api/notes` — danh sách (lọc theo `q`, `workspaceId`, `notebookId`, `tag`, `folder`, `pinned`, `page`, `limit`)
+    - `GET /v1/api/notes/:id` — chi tiết
+    - `PATCH /v1/api/notes/:id` — cập nhật (autosave/title/content/pin/format/...)
+    - `DELETE /v1/api/notes/:id` — xóa mềm (đưa vào thùng rác)
+    - `GET /v1/api/notes/trash` — danh sách thùng rác (có phân trang)
+    - `POST /v1/api/notes/:id/restore` — khôi phục
+    - `DELETE /v1/api/notes/:id/permanent` — xóa vĩnh viễn
+    - Alias: `/v1/api/pages/*` dùng chung router
+  - Tính năng:
+    - Tạo/sửa/xóa ghi chú, autosave (debounce) từ frontend
+    - Ghim/bỏ ghim, sort ghi chú ghim lên đầu + theo thời gian sửa mới nhất
+    - Tìm kiếm theo tiêu đề/nội dung (`q`)
+    - Thùng rác: soft delete, khôi phục, xóa vĩnh viễn
+    - Phân trang (Trước/Sau, Trang X/Y)
+  - File/code chính:
+    - `backend/src/models/index.js`
+    - `backend/src/services/note.service.js`
+    - `backend/src/controllers/note.controller.js`
+    - `backend/src/routes/note/index.js`
+    - `backend/src/routes/index.js`
+    - `frontend/` (Next.js App Router)
+
+- **Chưa làm / hạn chế:**
+  - Chưa có optimistic concurrency/version conflict khi autosave.
+  - Chưa có test tự động.
+  - Search runtime hiện dùng Mongo regex/text query (chưa phải PostgreSQL FTS runtime).
+
+- **Cách user kiểm tra:**
+  1. Chạy backend + MongoDB.
+  2. Chạy frontend Next.js (`cd frontend && npm run dev`) mở `http://localhost:3001`.
+  3. Đăng ký/đăng nhập.
+  4. Tạo page, gõ nội dung và chờ autosave; reload trang kiểm tra còn dữ liệu.
+  5. Ghim page, tìm kiếm theo từ khóa, chuyển trang.
+  6. Xóa page -> vào Thùng rác -> khôi phục / xóa vĩnh viễn.
+
+- **Trạng thái:** [ ] Chờ user check
+
+---
+
+## Bước 3: Workspace / Notebook / Page + Rich Text / Markdown + Next.js frontend
+
+- **Mục tiêu:** Nâng cấu trúc dữ liệu theo hướng Workspace -> Notebook -> Page, bổ sung rich text/markdown và chuyển frontend sang Next.js.
+
+- **Các bước làm:**
+  1. Thêm model `Workspace` (multi-tenancy cơ bản: owner + members) và `Notebook` (theo chủ đề, thuộc workspace).
+  2. Mở rộng `Note/Page` với `workspace`, `notebook`, `contentFormat` (`html`/`markdown`).
+  3. Thêm API CRUD workspace/notebook và filter page theo workspace/notebook.
+  4. Bổ sung editor rich text (đậm/nghiêng/gạch chân/căn trái-giữa-phải/7 màu/H1-H2-H3/bảng-cột) và chế độ Markdown (preview + chuyển đổi HTML <-> Markdown).
+  5. Thêm script PostgreSQL FTS mẫu cho search index (`database/init/postgres/002_search_fts.sql`).
+  6. Chuyển frontend sang Next.js App Router.
+
+- **Đã làm được:**
+  - Workspace API:
+    - `POST /v1/api/workspaces` — tạo workspace
+    - `GET /v1/api/workspaces` — danh sách workspace của user
+  - Notebook API:
+    - `POST /v1/api/notebooks` — tạo notebook (thuộc workspace)
+    - `GET /v1/api/notebooks?workspaceId=...` — list notebook
+    - `GET /v1/api/notebooks/:id` — chi tiết
+    - `PATCH /v1/api/notebooks/:id` — cập nhật
+    - `DELETE /v1/api/notebooks/:id` — xóa mềm notebook (và soft-delete page bên trong)
+  - Page/Note:
+    - Hỗ trợ `workspaceId`, `notebookId`, `contentFormat`
+    - Filter theo workspace/notebook
+    - Hỗ trợ `parentId` để page làm node cha của page khác (`GET /notes?parentId=root` lấy node gốc)
+    - Thêm `topic` làm phụ đề của page/node (hiển thị dưới tiêu đề node)
+  - Workspace API bổ sung `PATCH /v1/api/workspaces/:id` (sửa tên/mô tả/màu node gốc)
+    - Xóa/thùng rác/xóa vĩnh viễn một node thì áp dụng luôn cho node con cháu
+  - Frontend Next.js:
+    - Chọn/tạo workspace, chọn/tạo notebook
+    - Sơ đồ node nằm ngang: Workspace → Notebook → Page (có thể mở rộng page cha thành node con); node đã có con thì node mới xuống dòng tránh chồng chéo; mở rộng/thu gọn bằng nút +/− trên node hoặc đúp chuột
+    - Trên sơ đồ: chọn node rồi "+ Thêm node" sẽ tạo node con ngay tại node đang chọn; sửa tên/đổi màu/xóa node
+    - Tạo page trong notebook
+    - Rich text toolbar: B/I/U, căn trái/giữa/phải, 7 màu, H1/H2/H3, chèn bảng/cột
+    - Markdown mode + preview + chuyển đổi HTML <-> Markdown
+    - Dark mode, pagination, trash
+  - PostgreSQL FTS (chuẩn bị):
+    - `database/init/postgres/002_search_fts.sql` (bảng `page_search_index`, `tsvector` + GIN index, ví dụ query)
+
+- **Chưa làm / hạn chế:**
+  - Multi-tenancy mới ở mức cơ bản (chưa có mời thành viên/quản lý role UI).
+  - Search runtime chưa nối PostgreSQL FTS (đang search bằng Mongo).
+  - Markdown lưu dạng string theo `contentFormat`; chưa có pipeline sanitize HTML phía backend.
+  - Frontend là bản port Next.js dạng client component lớn (chưa tách nhỏ theo chuẩn component/hook).
+
+- **Cách user kiểm tra:**
+  1. Chạy backend (`cd backend && npm run dev`) và frontend (`cd frontend && npm run dev`).
+  2. Mở `http://localhost:3001`, đăng nhập.
+  3. Tạo workspace mới, tạo notebook theo chủ đề.
+  4. Tạo page trong notebook, thử rich text (đậm/màu/H1/căn giữa/bảng-cột).
+  5. Chuyển chế độ Markdown, sửa nội dung, xem preview, reload kiểm tra lưu đúng.
+  6. Kiểm tra API notebooks/workspaces bằng Postman/curl với header auth.
 
 - **Trạng thái:** [ ] Chờ user check
